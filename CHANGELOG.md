@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.7](https://github.com/alrayyes/hush-hush-action/compare/v1.6.6...v1.6.7) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ci:** pin the Vale style packages ([#94](https://github.com/alrayyes/hush-hush-action/issues/94)) ([f7e3650](https://github.com/alrayyes/hush-hush-action/commit/f7e365091bdf450c708ea6c67acd840d0ec11959)), closes [#93](https://github.com/alrayyes/hush-hush-action/issues/93)
+
 ## [1.6.6](https://github.com/alrayyes/hush-hush-action/compare/v1.6.5...v1.6.6) (2026-11-11)
 
 
