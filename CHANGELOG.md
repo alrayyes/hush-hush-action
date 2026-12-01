@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.9](https://github.com/alrayyes/hush-hush-action/compare/v1.6.8...v1.6.9) (2026-12-01)
+
+
+### Bug Fixes
+
+* let tests/coverage.sh measure something ([#104](https://github.com/alrayyes/hush-hush-action/issues/104)) ([3b4efe7](https://github.com/alrayyes/hush-hush-action/commit/3b4efe7a0048a035bd114e70f96f339db4455448))
+
 ## [1.6.8](https://github.com/alrayyes/hush-hush-action/compare/v1.6.7...v1.6.8) (2026-12-01)
 
 
