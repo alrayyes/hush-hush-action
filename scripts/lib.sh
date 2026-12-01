@@ -57,16 +57,26 @@ write_masked_output() {
 }
 
 # GETs $2 from the release API into $1, passing any further arguments to curl.
-# Succeeds on a 2xx that curl read to the end. Otherwise prints what went wrong
+# A 618 (see download_release_asset) gets up to three tries. Succeeds on a 2xx that curl read to the end. Otherwise prints what went wrong
 # ("HTTP 403, x-ratelimit-remaining 0") on stdout for the caller's message.
 api_get() {
-  local dest="$1" url="$2" headers code rc=0 remaining
+  local dest="$1" url="$2" headers code rc remaining attempt
   shift 2
   headers="$(mktemp)"
-  code="$(curl -sSL --retry 2 --retry-delay 2 --connect-timeout 5 --max-time 30 \
-    "$@" -D "$headers" -o "$dest" -w '%{http_code}' "$url")" || rc=$?
-  remaining="$(tr -d '\r' <"$headers" |
-    awk 'tolower($1) == "x-ratelimit-remaining:" { value = $2 } END { print value }')"
+  for attempt in 1 2 3; do
+    rc=0
+    code="$(curl -sSL --retry 2 --retry-delay 2 --connect-timeout 5 --max-time 30 \
+      "$@" -D "$headers" -o "$dest" -w '%{http_code}' "$url")" || rc=$?
+    if [ "$code" != 618 ] || [ "$attempt" -eq 3 ]; then
+      break
+    fi
+    sleep 2
+  done
+  # Each status line starts a new response: only the last one's header counts.
+  remaining="$(tr -d '\r' <"$headers" | awk '
+    /^HTTP\// { value = "" }
+    tolower($1) == "x-ratelimit-remaining:" { value = $2 }
+    END { print value }')"
   rm -f "$headers"
   if [ "$rc" -eq 0 ] && [[ "$code" == 2?? ]]; then
     return 0
@@ -85,8 +95,9 @@ api_get() {
 # tries for a 618, then falls back to the release-asset API, which is served
 # from a different path and kept answering while the download URL returned 504
 # (issue #64). A 404 is a wrong tag or asset name, so it fails at once. Success
-# needs curl to exit 0 as well as a 2xx, so a body cut short mid-transfer also takes the fallback. Both
-# files are still checked by verify_checksum, so the fallback can't weaken that.
+# needs curl to exit 0 as well as a 2xx, so a body cut short mid-transfer also
+# takes the fallback. Both files are still checked by verify_checksum, so the
+# fallback can't weaken that.
 # No credentials are sent: on Forgejo Actions GITHUB_TOKEN is the forge's own job
 # token, which api.github.com rejects with a 401 and should never receive.
 download_release_asset() {
@@ -95,15 +106,16 @@ download_release_asset() {
   # runs (issue #70): the direct try is capped near a minute in all, and the
   # fallback gets a longer leash because it is the last resort.
   local direct=(--retry 2 --retry-delay 2 --connect-timeout 5 --max-time 20)
-  local code rc id meta meta_file why attempt
+  local code rc id meta meta_file why attempt started=$SECONDS
   # GitHub's asset host answers 618 when the signed redirect has expired, and
   # curl doesn't count that as transient. Asking github.com again gets a new
-  # signature.
+  # signature, but only within 40 seconds, so hung tries can't stack up.
   for attempt in 1 2 3; do
     rc=0
     code="$(curl -sSL "${direct[@]}" -o "$dest" -w '%{http_code}' \
       "https://github.com/$repo/releases/download/$tag/$name")" || rc=$?
-    if [ "$code" != 618 ] || [ "$attempt" -eq 3 ]; then
+    if [ "$code" != 618 ] || [ "$attempt" -eq 3 ] ||
+      [ $((SECONDS - started)) -ge 40 ]; then
       break
     fi
     echo "hush-hush-action: download of $name got HTTP 618, trying again" >&2

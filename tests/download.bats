@@ -3,14 +3,14 @@
 setup() {
   source "$BATS_TEST_DIRNAME/../scripts/lib.sh"
   stubs="$(mktemp -d)"
-  export ARGS="$stubs/args" CALLS="$stubs/calls" DIRECT_CODE=200 DIRECT_RC=0 API_FAIL="" API_CODE=200 ASSET_CODE=200 RATE_REMAINING=""
+  export ARGS="$stubs/args" CALLS="$stubs/calls" DIRECT_CODE=200 DIRECT_RC=0 API_FAIL="" API_CODE=200 ASSET_CODE=200 RATE_REMAINING="" REDIRECT_REMAINING=""
   : >"$CALLS"
   PATH="$stubs:$PATH"
   # Fake curl: DIRECT_CODE is what github.com/.../download answers, and
   # DIRECT_CODES (space separated) answers one request each before it; the
   # tags endpoint returns a pretty-printed asset list; the asset endpoint
   # returns the file body. API_CODE and ASSET_CODE make an API call fail.
-  export DIRECT_CODES=""
+  export DIRECT_CODES="" ASSET_CODES=""
   printf '#!/bin/sh\n' >"$stubs/sleep"
   chmod +x "$stubs/sleep"
   cat >"$stubs/curl" <<'STUB'
@@ -39,7 +39,9 @@ case "$url" in
 */releases/tags/*)
   [ -n "$API_FAIL" ] && { printf '000'; exit 7; }
   if [ "$API_CODE" != 200 ]; then
-    [ -n "$RATE_REMAINING" ] && printf 'X-RateLimit-Remaining: %s\r\n' "$RATE_REMAINING" >"$headers"
+    [ -n "$headers" ] && printf 'HTTP/2 302\r\nX-RateLimit-Remaining: %s\r\nHTTP/2 %s\r\n' "$REDIRECT_REMAINING" "$API_CODE" >"$headers"
+    [ -z "$REDIRECT_REMAINING" ] && : >"$headers"
+    [ -n "$RATE_REMAINING" ] && printf 'X-RateLimit-Remaining: %s\r\n' "$RATE_REMAINING" >>"$headers"
     printf '%s' "$API_CODE"
     exit 0
   fi
@@ -65,8 +67,11 @@ case "$url" in
 JSON
   printf '200'; exit 0 ;;
 */releases/assets/*)
-  [ "$ASSET_CODE" = 200 ] && echo api >"$out"
-  printf '%s' "$ASSET_CODE"; exit 0 ;;
+  seen="$(grep -c '/releases/assets/' "$CALLS")"
+  read -r -a queue <<<"$ASSET_CODES"
+  code="${queue[$((seen - 1))]:-$ASSET_CODE}"
+  [ "$code" = 200 ] && echo api >"$out"
+  printf '%s' "$code"; exit 0 ;;
 esac
 exit 1
 STUB
@@ -133,6 +138,25 @@ teardown() {
   DIRECT_CODE=504 ASSET_CODE=500 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
   [ "$status" -ne 0 ]
   [[ "$output" == *"release API download of cli.tar.gz failed (HTTP 500)"* ]]
+}
+
+@test "a 618 from the API asset download is tried again" {
+  DIRECT_CODE=504 ASSET_CODES="618" run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$stubs/out")" = api ]
+  [ "$(grep -c '/releases/assets/' "$CALLS")" -eq 2 ]
+}
+
+@test "a 618 stops being retried once the direct try has used its time" {
+  sleep() { SECONDS=$((SECONDS + 100)); }
+  DIRECT_CODE=618 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '/releases/download/' "$CALLS")" -eq 2 ]
+}
+
+@test "the remaining quota of an earlier redirect is not reported for the 403" {
+  DIRECT_CODE=504 API_CODE=403 REDIRECT_REMAINING=42 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [[ "$output" == *"(HTTP 403, x-ratelimit-remaining not sent)"* ]]
 }
 
 @test "an asset missing from the release API fails with a clear message" {
