@@ -50,7 +50,9 @@ write_masked_output() {
   # confirmed live under bats/bats' Alpine image (tests/lib.bats).
   delimiter="hushhush_${BASHPID:-$$}_${RANDOM}${RANDOM}"
   {
-    printf '%s<<%s\n' "$name" "$delimiter"
+    # \x3c is "<". Written literally, kcov reads two of them as the start of a
+    # heredoc and leaves the rest of this file out of the coverage report.
+    printf '%s\x3c\x3c%s\n' "$name" "$delimiter"
     printf '%s\n' "$value"
     printf '%s\n' "$delimiter"
   } >>"$output_file"
