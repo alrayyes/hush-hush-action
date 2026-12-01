@@ -124,7 +124,7 @@ jobs:
       # tests/coverage.sh's own comment for why (the real-container
       # integration test exercises them instead).
       - name: Coverage
-        run: kcov --include-path=scripts coverage-out bats tests/lib.bats
+        run: kcov --include-path=scripts --exclude-pattern=install.sh coverage-out bats tests/lib.bats tests/download.bats
       # Stage what the reports job publishes. kcov writes one self-contained
       # directory per run, plus a kcov-merged/ that stays empty for a single
       # run, so take the merged report if it has one and the run's own

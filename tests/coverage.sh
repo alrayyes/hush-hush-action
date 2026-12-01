@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Line coverage for scripts/lib.sh via kcov, run against tests/lib.bats.
+# Line coverage for scripts/lib.sh via kcov, run against tests/lib.bats and
+# tests/download.bats.
 # kcov isn't packaged for Ubuntu 24.04 (confirmed live: `apt-get install
 # kcov` fails with "Unable to locate package" even with universe enabled) -
 # CI pins the coverage job to ubuntu-22.04 for this reason. Locally, this
@@ -22,7 +23,7 @@ docker run --rm -v "$repo_root:/code" -w /code ubuntu:22.04 bash -c "
   git clone --quiet --depth 1 --branch $BATS_VERSION https://github.com/bats-core/bats-core.git /tmp/bats-core
   /tmp/bats-core/install.sh /usr/local >/dev/null
   rm -rf coverage-out
-  kcov --include-path=/code/scripts /code/coverage-out bats tests/lib.bats
+  kcov --include-path=/code/scripts --exclude-pattern=install.sh /code/coverage-out bats tests/lib.bats tests/download.bats
 "
 
 echo "Coverage report: coverage-out/*/index.html"
