@@ -3,20 +3,25 @@
 setup() {
   source "$BATS_TEST_DIRNAME/../scripts/lib.sh"
   stubs="$(mktemp -d)"
-  export ARGS="$stubs/args" CALLS="$stubs/calls" DIRECT_CODE=200 DIRECT_RC=0 API_FAIL=""
+  export ARGS="$stubs/args" CALLS="$stubs/calls" DIRECT_CODE=200 DIRECT_RC=0 API_FAIL="" API_CODE=200 ASSET_CODE=200 RATE_REMAINING=""
   : >"$CALLS"
   PATH="$stubs:$PATH"
-  # Fake curl: DIRECT_CODE is what github.com/.../download answers; the
+  # Fake curl: DIRECT_CODE is what github.com/.../download answers, and
+  # DIRECT_CODES (space separated) answers one request each before it; the
   # tags endpoint returns a pretty-printed asset list; the asset endpoint
-  # returns the file body.
+  # returns the file body. API_CODE and ASSET_CODE make an API call fail.
+  export DIRECT_CODES=""
+  printf '#!/bin/sh\n' >"$stubs/sleep"
+  chmod +x "$stubs/sleep"
   cat >"$stubs/curl" <<'STUB'
 #!/bin/bash
 ALLARGS="$*"
-out="" url="" fmt=""
+out="" url="" fmt="" headers=""
 while [ $# -gt 0 ]; do
   case "$1" in
   -o) out="$2"; shift ;;
   -w) fmt="$2"; shift ;;
+  -D) headers="$2"; shift ;;
   http*) url="$1" ;;
   esac
   shift
@@ -25,12 +30,20 @@ echo "$url" >>"$CALLS"
 echo "$ALLARGS" >>"$ARGS"
 case "$url" in
 */releases/download/*)
-  printf '%s' "$DIRECT_CODE"
-  [ "$DIRECT_CODE" = 200 ] && echo direct >"$out"
+  seen="$(grep -c '/releases/download/' "$CALLS")"
+  read -r -a queue <<<"$DIRECT_CODES"
+  code="${queue[$((seen - 1))]:-$DIRECT_CODE}"
+  printf '%s' "$code"
+  [ "$code" = 200 ] && echo direct >"$out"
   exit "${DIRECT_RC:-0}" ;;
 */releases/tags/*)
-  [ -n "$API_FAIL" ] && exit 22
-  cat <<'JSON'
+  [ -n "$API_FAIL" ] && { printf '000'; exit 7; }
+  if [ "$API_CODE" != 200 ]; then
+    [ -n "$RATE_REMAINING" ] && printf 'X-RateLimit-Remaining: %s\r\n' "$RATE_REMAINING" >"$headers"
+    printf '%s' "$API_CODE"
+    exit 0
+  fi
+  cat >"$out" <<'JSON'
 {
   "id": 1,
   "name": "v1.12.0",
@@ -50,9 +63,10 @@ case "$url" in
   ]
 }
 JSON
-  exit 0 ;;
+  printf '200'; exit 0 ;;
 */releases/assets/*)
-  echo api >"$out"; exit 0 ;;
+  [ "$ASSET_CODE" = 200 ] && echo api >"$out"
+  printf '%s' "$ASSET_CODE"; exit 0 ;;
 esac
 exit 1
 STUB
@@ -86,6 +100,39 @@ teardown() {
   [[ "$output" == *"not found in release v1.12.0"* ]]
   run grep -q api.github.com "$CALLS"
   [ "$status" -ne 0 ]
+}
+
+@test "a 618 followed by a 200 succeeds without calling the API" {
+  DIRECT_CODES="618" run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$stubs/out")" = direct ]
+  [ "$(grep -c '/releases/download/' "$CALLS")" -eq 2 ]
+  run grep -q api.github.com "$CALLS"
+  [ "$status" -ne 0 ]
+}
+
+@test "a 618 every time is tried three times, then takes the fallback" {
+  DIRECT_CODE=618 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -eq 0 ]
+  [ "$(cat "$stubs/out")" = api ]
+  [ "$(grep -c '/releases/download/' "$CALLS")" -eq 3 ]
+}
+
+@test "a 404 is requested only once" {
+  DIRECT_CODE=404 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$(grep -c . "$CALLS")" -eq 1 ]
+}
+
+@test "a rate-limited release API call logs its status and remaining quota" {
+  DIRECT_CODE=504 API_CODE=403 RATE_REMAINING=0 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"release API call for v1.12.0 failed (HTTP 403, x-ratelimit-remaining 0)"* ]]
+}
+
+@test "a failed asset download from the API logs its status" {
+  DIRECT_CODE=504 ASSET_CODE=500 run download_release_asset v1.12.0 cli.tar.gz "$stubs/out"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"release API download of cli.tar.gz failed (HTTP 500)"* ]]
 }
 
 @test "an asset missing from the release API fails with a clear message" {

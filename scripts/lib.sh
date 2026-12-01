@@ -56,13 +56,36 @@ write_masked_output() {
   } >>"$output_file"
 }
 
+# GETs $2 from the release API into $1, passing any further arguments to curl.
+# Succeeds on a 2xx that curl read to the end. Otherwise prints what went wrong
+# ("HTTP 403, x-ratelimit-remaining 0") on stdout for the caller's message.
+api_get() {
+  local dest="$1" url="$2" headers code rc=0 remaining
+  shift 2
+  headers="$(mktemp)"
+  code="$(curl -sSL --retry 2 --retry-delay 2 --connect-timeout 5 --max-time 30 \
+    "$@" -D "$headers" -o "$dest" -w '%{http_code}' "$url")" || rc=$?
+  remaining="$(tr -d '\r' <"$headers" |
+    awk 'tolower($1) == "x-ratelimit-remaining:" { value = $2 } END { print value }')"
+  rm -f "$headers"
+  if [ "$rc" -eq 0 ] && [[ "$code" == 2?? ]]; then
+    return 0
+  fi
+  printf 'HTTP %s' "${code:-none}"
+  [ "$rc" -eq 0 ] || printf ', curl exit %s' "$rc"
+  if [ "$code" = 403 ]; then
+    printf ', x-ratelimit-remaining %s' "${remaining:-not sent}"
+  fi
+  return 1
+}
+
 # Downloads one asset of a hush-hush-cli release to $3. $1 is the release tag
 # (e.g. v1.12.0), $2 the asset name. Tries github.com's download URL with
-# curl's own retry/backoff (5xx and timeouts, never a 404), then falls back to
-# the release-asset API, which is served from a different path and kept
-# answering while the download URL returned 504 (issue #64). A 404 is a wrong
-# tag or asset name, so it fails at once. Success needs curl to exit 0 as well
-# as a 2xx, so a body cut short mid-transfer also takes the fallback. Both
+# curl's own retry/backoff (5xx and timeouts, never a 404), plus up to three
+# tries for a 618, then falls back to the release-asset API, which is served
+# from a different path and kept answering while the download URL returned 504
+# (issue #64). A 404 is a wrong tag or asset name, so it fails at once. Success
+# needs curl to exit 0 as well as a 2xx, so a body cut short mid-transfer also takes the fallback. Both
 # files are still checked by verify_checksum, so the fallback can't weaken that.
 # No credentials are sent: on Forgejo Actions GITHUB_TOKEN is the forge's own job
 # token, which api.github.com rejects with a 401 and should never receive.
@@ -72,10 +95,20 @@ download_release_asset() {
   # runs (issue #70): the direct try is capped near a minute in all, and the
   # fallback gets a longer leash because it is the last resort.
   local direct=(--retry 2 --retry-delay 2 --connect-timeout 5 --max-time 20)
-  local api=(--retry 2 --retry-delay 2 --connect-timeout 5 --max-time 30)
-  local code rc=0 id meta
-  code="$(curl -sSL "${direct[@]}" -o "$dest" -w '%{http_code}' \
-    "https://github.com/$repo/releases/download/$tag/$name")" || rc=$?
+  local code rc id meta meta_file why attempt
+  # GitHub's asset host answers 618 when the signed redirect has expired, and
+  # curl doesn't count that as transient. Asking github.com again gets a new
+  # signature.
+  for attempt in 1 2 3; do
+    rc=0
+    code="$(curl -sSL "${direct[@]}" -o "$dest" -w '%{http_code}' \
+      "https://github.com/$repo/releases/download/$tag/$name")" || rc=$?
+    if [ "$code" != 618 ] || [ "$attempt" -eq 3 ]; then
+      break
+    fi
+    echo "hush-hush-action: download of $name got HTTP 618, trying again" >&2
+    sleep 2
+  done
   if [ "$rc" -eq 0 ]; then
     case "$code" in
     2??) return 0 ;;
@@ -86,11 +119,14 @@ download_release_asset() {
     esac
   fi
   echo "hush-hush-action: download of $name failed (HTTP ${code:-none}, curl exit $rc), trying the release API" >&2
-  meta="$(curl -fsSL "${api[@]}" \
-    "https://api.github.com/repos/$repo/releases/tags/$tag")" || {
-    echo "hush-hush-action: the release API call for $tag failed too" >&2
+  meta_file="$(mktemp)"
+  why="$(api_get "$meta_file" "https://api.github.com/repos/$repo/releases/tags/$tag")" || {
+    rm -f "$meta_file"
+    echo "hush-hush-action: the release API call for $tag failed ($why)" >&2
     return 1
   }
+  meta="$(cat "$meta_file")"
+  rm -f "$meta_file"
   # No jq on the runner image. Each asset's own "url" field ends in
   # /releases/assets/<id>, and its "name" follows within a few lines, so take
   # the id from the url line rather than depending on where "id" sits.
@@ -101,8 +137,11 @@ download_release_asset() {
     echo "hush-hush-action: $name is not in the release API listing for $tag" >&2
     return 1
   fi
-  curl -fsSL "${api[@]}" -H 'Accept: application/octet-stream' \
-    -o "$dest" "https://api.github.com/repos/$repo/releases/assets/$id"
+  why="$(api_get "$dest" "https://api.github.com/repos/$repo/releases/assets/$id" \
+    -H 'Accept: application/octet-stream')" || {
+    echo "hush-hush-action: the release API download of $name failed ($why)" >&2
+    return 1
+  }
 }
 
 # The oldest hush-hush-cli this action can drive. get.sh always passes
