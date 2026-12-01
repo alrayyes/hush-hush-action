@@ -16,6 +16,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BATS_VERSION="v1.14.0"
 
+# kcov records nothing when it runs as root, so the container installs as root
+# and measures as you. That also leaves coverage-out yours to delete.
 docker run --rm -v "$repo_root:/code" -w /code ubuntu:22.04 bash -c "
   set -euo pipefail
   apt-get update -qq
@@ -23,7 +25,14 @@ docker run --rm -v "$repo_root:/code" -w /code ubuntu:22.04 bash -c "
   git clone --quiet --depth 1 --branch $BATS_VERSION https://github.com/bats-core/bats-core.git /tmp/bats-core
   /tmp/bats-core/install.sh /usr/local >/dev/null
   rm -rf coverage-out
-  kcov --include-path=/code/scripts --exclude-pattern=install.sh /code/coverage-out bats tests/lib.bats tests/download.bats
+  setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env HOME=/tmp \
+    kcov --include-path=/code/scripts --exclude-pattern=install.sh /code/coverage-out bats tests/lib.bats tests/download.bats
 "
+
+# An empty report still exits 0, so check that it measured something.
+if ! grep -qE '"total_lines": *"?[1-9]' "$repo_root"/coverage-out/*/coverage.json; then
+  echo "coverage.sh: the report has no lines" >&2
+  exit 1
+fi
 
 echo "Coverage report: coverage-out/*/index.html"
