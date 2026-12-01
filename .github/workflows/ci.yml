@@ -52,8 +52,9 @@ jobs:
 
   # Works out whether a pull request touched what the audit reads. A skipped job reports
   # success, so branch protection can still require the audit; a `paths:` filter on the
-  # workflow would leave it pending forever. A push to main always audits. If this job errors
-  # (say the base SHA is missing) the audit runs anyway: failing open would hide an advisory.
+  # workflow would leave it pending forever. A push to main always audits. The skip cuts
+  # both ways: if this job errors (say the base SHA is missing) or is cancelled, the audit
+  # runs and fails, or the skip would let a broken run merge.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -83,10 +84,15 @@ jobs:
   # so neither side needs an install.
   audit:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'failure' || needs.changes.outputs.deps == 'true') }}
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.deps == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: changes didn't succeed
+        if: needs.changes.result != 'success'
+        run: |
+          echo "::error::the changes job didn't succeed, so nothing says this job isn't needed"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
