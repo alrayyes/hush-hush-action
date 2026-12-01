@@ -98,8 +98,9 @@ The action never writes the decrypted value to disk.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - `bats tests/*.bats` - fast unit tests for the scripts in `scripts/` (OS/arch
-  mapping, checksum verification, masked-output formatting and the like), and a
-  check that `.vale.ini` pins its style packages. No network, no Docker.
+  mapping, checksum verification, masked-output formatting and the like), and
+  checks that `.vale.ini` pins its style packages and that `tests/coverage.sh`
+  fails on an empty report. No network, no Docker.
 - `tests/integration/run.sh` - a real end-to-end test: a real hush-hush
   server, a real Forgejo instance, and a real Forgejo Actions runner, all in
   Docker. Pushes a fixture repo that uses this action via `uses: ./` and
@@ -110,7 +111,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
   measure them.
 - `tests/coverage.sh` - line coverage for `scripts/lib.sh` via `kcov`, over
   `tests/lib.bats` and `tests/download.bats`, uploaded to [Codecov](https://codecov.io/gh/alrayyes/hush-hush-action).
-  Runs inside a `ubuntu:22.04` container (kcov isn't packaged for 24.04).
+  Needs `docker`: it runs inside a `ubuntu:22.04` container (kcov isn't
+  packaged for 24.04), measures as your user, and fails on an empty report.
 - CI also uploads `tests/*.bats`'s JUnit output to Codecov Test Analytics,
   so a red PR shows which test failed and its history, not just a coverage
   delta.
