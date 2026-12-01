@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.8](https://github.com/alrayyes/hush-hush-action/compare/v1.6.7...v1.6.8) (2026-12-01)
+
+
+### Bug Fixes
+
+* retry a release download answered with HTTP 618 ([#99](https://github.com/alrayyes/hush-hush-action/issues/99)) ([b04a83c](https://github.com/alrayyes/hush-hush-action/commit/b04a83cbb85ab562b001a1bb629d10db5e4507e8))
+
 ## [1.6.7](https://github.com/alrayyes/hush-hush-action/compare/v1.6.6...v1.6.7) (2026-11-30)
 
 
