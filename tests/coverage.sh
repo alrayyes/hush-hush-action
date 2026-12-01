@@ -23,7 +23,7 @@ docker run --rm -v "$repo_root:/code" -w /code ubuntu:22.04 bash -c "
   git clone --quiet --depth 1 --branch $BATS_VERSION https://github.com/bats-core/bats-core.git /tmp/bats-core
   /tmp/bats-core/install.sh /usr/local >/dev/null
   rm -rf coverage-out
-  kcov --include-path=/code/scripts /code/coverage-out bats tests/lib.bats tests/download.bats
+  kcov --include-path=/code/scripts --exclude-pattern=install.sh /code/coverage-out bats tests/lib.bats tests/download.bats
 "
 
 echo "Coverage report: coverage-out/*/index.html"
