@@ -43,12 +43,13 @@ jobs:
           shopt -s nullglob
           files=(scripts/*.sh tests/integration/*.sh tests/coverage.sh)
           if [ "${#files[@]}" -gt 0 ]; then
-            shellcheck -x "${files[@]}"
+            ./scripts/hook-tool.sh shellcheck -x "${files[@]}"
           fi
+      # The images .github/shellcheck and .github/actionlint pin, as the hooks run them.
       - name: actionlint
-        uses: docker://rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 # 1.7.7
-        with:
-          args: -color
+        run: ./scripts/hook-tool.sh actionlint -color
+      # The wrapper the hooks run their images through, and the shellcheck image that lints it.
+      - run: ./scripts/test-hook-tool.sh && ./scripts/hook-tool.sh shellcheck scripts/hook-tool.sh scripts/test-hook-tool.sh scripts/vale.sh scripts/lint-vale.sh scripts/lint-ltex.sh
 
   # Works out whether a pull request touched what the audit reads. A skipped job reports
   # success, so branch protection can still require the audit; a `paths:` filter on the
@@ -184,15 +185,11 @@ jobs:
           report_type: test_results
 
   # Grammar, spelling, the phonetic article - mechanics have a right answer,
-  # so this fails the build. The job's own container is ghcr.io's
-  # ltex-cli-plus image, so lint-ltex.sh finds the CLI already on PATH and
-  # skips fetching anything.
+  # so this fails the build. lint-ltex.sh runs the ltex-cli-plus image that
+  # .github/ltex/Dockerfile pins, the same one the pre-push hook runs.
   mechanics:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    container:
-      image: ghcr.io/alrayyes/ltex-cli-plus:18.7.0@sha256:00c30809802234d6c43b0ce0b295075bd0aff9c576aaba57433bc8baf314398c
-      options: --entrypoint ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./scripts/lint-ltex.sh

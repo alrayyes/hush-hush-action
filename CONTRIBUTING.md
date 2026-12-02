@@ -12,10 +12,12 @@ no roadmap beyond what the maintainer needs.
   `bun install --frozen-lockfile && bunx lefthook install` after cloning.
 - [bats-core](https://github.com/bats-core/bats-core) for the shell script
   tests under `tests/`.
-- [shellcheck](https://www.shellcheck.net/) and
-  [actionlint](https://github.com/rhysd/actionlint) lint the scripts and the
-  action/workflow YAML respectively. Both run in CI and in the pre-push
-  hook; shellcheck also runs in pre-commit, over the staged scripts only.
+- Docker. [`shellcheck`](https://www.shellcheck.net/) and
+  [`actionlint`](https://github.com/rhysd/actionlint) lint the scripts and the
+  action/workflow YAML respectively, and `scripts/hook-tool.sh` runs both, in
+  CI and in the pre-push hook, from the images `.github/shellcheck` and
+  `.github/actionlint` pin. `shellcheck` also runs in pre-commit, over the
+  staged scripts only.
 
 ## Git hooks
 
@@ -23,10 +25,13 @@ no roadmap beyond what the maintainer needs.
 files, makes no network fetch and reads no other file in the tree. Fixers
 (prettier) write only to staged files and restage them.
 
-`pre-push` runs the whole-tree checks, in check mode: shellcheck, actionlint
+`pre-push` runs the whole-tree checks, in check mode: `shellcheck`, `actionlint`
 (it can't take a file list), bats, prettier, markdownlint, Vale, and the grammar check. CI
-runs the same checks. On a fresh clone, run `scripts/lint-vale.sh` once with
-no arguments to fetch the Vale styles.
+runs the same checks. Vale and the grammar check run from container images
+too: `scripts/vale.sh` runs the [`alrayyes/vale`](https://github.com/alrayyes/vale)
+image, which carries the Google and `proselint` styles, and `scripts/lint-ltex.sh`
+runs `ltex-cli-plus`. Each image is pinned once, by tag and digest, in
+`.github/<tool>/Dockerfile`, and Dependabot bumps it there.
 
 ## Commits
 
