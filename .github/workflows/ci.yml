@@ -45,7 +45,7 @@ jobs:
           if [ "${#files[@]}" -gt 0 ]; then
             ./scripts/hook-tool.sh shellcheck -x "${files[@]}"
           fi
-      # The images .github/shellcheck and .github/actionlint pin, as the hooks run them.
+      # The images docker/shellcheck and docker/actionlint pin, as the hooks run them.
       - name: actionlint
         run: ./scripts/hook-tool.sh actionlint -color
       # The wrapper the hooks run their images through, and the shellcheck image that lints it.
@@ -186,7 +186,7 @@ jobs:
 
   # Grammar, spelling, the phonetic article - mechanics have a right answer,
   # so this fails the build. lint-ltex.sh runs the ltex-cli-plus image that
-  # .github/ltex/Dockerfile pins, the same one the pre-push hook runs.
+  # docker/ltex/Dockerfile pins, the same one the pre-push hook runs.
   mechanics:
     runs-on: ubuntu-latest
     timeout-minutes: 10
