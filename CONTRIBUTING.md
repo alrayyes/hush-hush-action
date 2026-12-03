@@ -36,7 +36,9 @@ runs `ltex-cli-plus`. Each image is pinned once, by tag and digest, in
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/), enforced by
-commitlint on every commit message. One logical change per commit.
+commitlint on every commit message. One logical change per commit. Dependabot
+can't wrap its commit bodies, so CI lints only the subject of its commits
+(`scripts/lint-commits.sh`).
 
 ## Pull requests
 
