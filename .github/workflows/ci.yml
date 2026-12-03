@@ -25,7 +25,9 @@ jobs:
         with:
           bun-version: "1.4.0"
       - run: bun install --frozen-lockfile
-      - run: bunx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
+      - run: ./scripts/test-lint-commits.sh
+      - name: commitlint
+        run: ./scripts/lint-commits.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
   lint:
     runs-on: ubuntu-latest
@@ -49,7 +51,7 @@ jobs:
       - name: actionlint
         run: ./scripts/hook-tool.sh actionlint -color
       # The wrapper the hooks run their images through, and the shellcheck image that lints it.
-      - run: ./scripts/test-hook-tool.sh && ./scripts/hook-tool.sh shellcheck scripts/hook-tool.sh scripts/test-hook-tool.sh scripts/vale.sh scripts/lint-vale.sh scripts/lint-ltex.sh
+      - run: ./scripts/test-hook-tool.sh && ./scripts/hook-tool.sh shellcheck scripts/hook-tool.sh scripts/lint-commits.sh scripts/test-lint-commits.sh scripts/test-hook-tool.sh scripts/vale.sh scripts/lint-vale.sh scripts/lint-ltex.sh
 
   # Works out whether a pull request touched what the audit reads. A skipped job reports
   # success, so branch protection can still require the audit; a `paths:` filter on the
