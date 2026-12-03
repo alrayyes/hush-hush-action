@@ -15,8 +15,8 @@ no roadmap beyond what the maintainer needs.
 - Docker. [`shellcheck`](https://www.shellcheck.net/) and
   [`actionlint`](https://github.com/rhysd/actionlint) lint the scripts and the
   action/workflow YAML respectively, and `scripts/hook-tool.sh` runs both, in
-  CI and in the pre-push hook, from the images `.github/shellcheck` and
-  `.github/actionlint` pin. `shellcheck` also runs in pre-commit, over the
+  CI and in the pre-push hook, from the images `docker/shellcheck` and
+  `docker/actionlint` pin. `shellcheck` also runs in pre-commit, over the
   staged scripts only.
 
 ## Git hooks
@@ -31,7 +31,7 @@ runs the same checks. Vale and the grammar check run from container images
 too: `scripts/vale.sh` runs the [`alrayyes/vale`](https://github.com/alrayyes/vale)
 image, which carries the Google and `proselint` styles, and `scripts/lint-ltex.sh`
 runs `ltex-cli-plus`. Each image is pinned once, by tag and digest, in
-`.github/<tool>/Dockerfile`, and Dependabot bumps it there.
+`docker/<tool>/Dockerfile`, and Dependabot bumps it there.
 
 ## Commits
 
