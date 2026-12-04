@@ -24,6 +24,11 @@ before either can reach a log.
   literal in the workflow file. The `identity` input is only the
   `AGE-SECRET-KEY-...` line, not the whole `age-keygen` output: the comment
   lines around it make the key fail to parse and leak into the log.
+  A post-quantum hybrid key (`age-keygen -pq`, whose private key line starts
+  `AGE-SECRET-KEY-PQ-1`) works the same way, but only with a `hush-hush-cli` that reads hybrid
+  keys: set `cli-version` to the first release after
+  [hush-hush-cli#386](https://github.com/alrayyes/hush-hush-cli/issues/386),
+  or the fetch fails with an age parse error.
 - A consumer read token for the object you're fetching, issued from
   hush-hush's own settings page - store it as a repo (or org) secret the
   same way as the identity.
