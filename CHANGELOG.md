@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.10](https://github.com/alrayyes/hush-hush-action/compare/v1.6.9...v1.6.10) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** name the Pages artifact per attempt so a re-run can deploy ([#125](https://github.com/alrayyes/hush-hush-action/issues/125)) ([2098b50](https://github.com/alrayyes/hush-hush-action/commit/2098b501b9a808ca134c45bbd9484d9e0bba9895))
+
 ## [1.6.9](https://github.com/alrayyes/hush-hush-action/compare/v1.6.8...v1.6.9) (2026-12-01)
 
 
