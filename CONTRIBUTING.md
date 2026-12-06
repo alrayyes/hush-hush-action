@@ -6,7 +6,7 @@ no roadmap beyond what the maintainer needs.
 ## Toolchain
 
 - [bun](https://bun.sh) for the JS-side tooling (commitlint, markdownlint,
-  prettier) — nothing here is a JavaScript project, `package.json` just pins
+  biome) — nothing here is a JavaScript project, `package.json` just pins
   those tools like everything else.
 - [lefthook](https://github.com/evilmartians/lefthook) for git hooks —
   `bun install --frozen-lockfile && bunx lefthook install` after cloning.
@@ -23,10 +23,10 @@ no roadmap beyond what the maintainer needs.
 
 `pre-commit` judges only what the commit contains: each job takes the staged
 files, makes no network fetch and reads no other file in the tree. Fixers
-(prettier) write only to staged files and restage them.
+(biome) write only to staged files and restage them.
 
 `pre-push` runs the whole-tree checks, in check mode: `shellcheck`, `actionlint`
-(it can't take a file list), bats, prettier, markdownlint, Vale, and the grammar check. CI
+(it can't take a file list), bats, biome, markdownlint, Vale, and the grammar check. CI
 runs the same checks. Vale and the grammar check run from container images
 too: `scripts/vale.sh` runs the [`alrayyes/vale`](https://github.com/alrayyes/vale)
 image, which carries the Google and `proselint` styles, and `scripts/lint-ltex.sh`
