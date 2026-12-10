@@ -135,7 +135,7 @@ curl -sf -X POST "http://localhost:$forgejo_port/api/v1/user/repos" \
 
 fixture="$work/fixture"
 mkdir -p "$fixture/.forgejo/workflows"
-cp -r "$repo_root/action.yml" "$repo_root/scripts" "$fixture/"
+cp -R "$repo_root/action.yml" "$repo_root/scripts" "$fixture/"
 chmod +x "$fixture/scripts/"*.sh
 cat >"$fixture/.forgejo/workflows/test.yml" <<EOF
 name: fixture
