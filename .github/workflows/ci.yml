@@ -143,6 +143,7 @@ jobs:
         run: |
           mkdir -p staged/tests staged/coverage
           cp junit-out.xml staged/tests/unit.xml
+          python3 scripts/tests-index.py staged/tests
           src=
           for dir in coverage-out/kcov-merged coverage-out/*/; do
             if [ -f "$dir/cobertura.xml" ] && [ ! -L "${dir%/}" ]; then
