@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.11](https://github.com/alrayyes/hush-hush-action/compare/v1.6.10...v1.6.11) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ci:** merge Dependabot pull requests with RELEASE_TOKEN ([#142](https://github.com/alrayyes/hush-hush-action/issues/142)) ([cd97244](https://github.com/alrayyes/hush-hush-action/commit/cd97244215ff7df11326331443c4ea0caa571d4c))
+
 ## [1.6.10](https://github.com/alrayyes/hush-hush-action/compare/v1.6.9...v1.6.10) (2026-12-06)
 
 
